@@ -23,17 +23,22 @@ const currentUserId =
 let hasProAccess = false;
 
 async function checkSubscription() {
-  // Если открыто не в Telegram (например, локально на ПК при разработке) — разрешаем тест
-  if (!currentUserId) {
-    hasProAccess = true;
-    return true;
+  const isLocalDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
+  const uid = currentUserId || tgUser?.id;
+
+  if (!uid) {
+    hasProAccess = isLocalDev;
+    return hasProAccess;
   }
+
   try {
-    const res = await fetch('/api/check-sub?userId=' + currentUserId);
+    const res = await fetch('/api/check-sub?userId=' + uid);
     const data = await res.json();
     hasProAccess = Boolean(data.isPro);
     return hasProAccess;
   } catch (e) {
+    hasProAccess = false;
     return false;
   }
 }
