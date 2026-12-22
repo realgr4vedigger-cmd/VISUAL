@@ -1090,17 +1090,41 @@ recordBtn.addEventListener('click', async () => {
         recordSpan.textContent = 'Рендер ' + percent + '%...';
       },
     });
-    const url = URL.createObjectURL(mp4Blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = (state.title || 'SWAMPGODS') + '_4K_60fps.mp4';
-    a.click();
 
-    document.getElementById('recStatus').textContent =
-      'Готово! Ровно 60.00 FPS MP4 со звуком';
+    const fileName = (state.title || 'SWAMPGODS') + '_4K_60fps.mp4';
+    const mp4File = new File([mp4Blob], fileName, { type: 'video/mp4' });
+
+    // 1. Для мобильного Telegram (iOS / Android): системное меню "Сохранить видео / Поделиться"
+    if (navigator.canShare && navigator.canShare({ files: [mp4File] })) {
+      await navigator.share({
+        files: [mp4File],
+        title: fileName,
+      });
+      document.getElementById('recStatus').textContent =
+        'Готово! Видео сохранено (60.00 FPS MP4)';
+    } else {
+      // 2. Для ПК (браузер / Telegram Desktop): скачивание через DOM-ссылку
+      const url = URL.createObjectURL(mp4Blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+      document.getElementById('recStatus').textContent =
+        'Готово! Файл ' + fileName + ' загружен';
+    }
   } catch (err) {
-    console.error(err);
-    document.getElementById('recStatus').textContent = 'Ошибка: ' + err.message;
+    // Если пользователь закрыл окно "Поделиться" сам — не считаем это ошибкой
+    if (err.name === 'AbortError') {
+      document.getElementById('recStatus').textContent = 'Сохранение отменено';
+    } else {
+      console.error(err);
+      document.getElementById('recStatus').textContent = 'Ошибка: ' + err.message;
+    }
   } finally {
     isExporting = false;
     recordBtn.classList.remove('recording');
